@@ -37,10 +37,6 @@ pip-delete-this-directory.txt
 dist/
 build/
 
-# --- Keep web folder tracked ---
-!web/
-!web/**
-
 # --- IDEs / Editors ---
 .vscode/
 .idea/
@@ -64,8 +60,9 @@ build/
 *.bmp
 *.ico
 # Allow essential project assets
-!Ax.png
-!Ax.ico
+!recursos/ondiva.png
+!recursos/ondiva.ico
+!docs/capturas/*.png
 !Portadas/
 !Recursos/
 
@@ -82,3 +79,5 @@ output.txt
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+.axioma-build.*/

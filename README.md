@@ -1,76 +1,47 @@
-# 🎵 Axioma Music Player
+# Ondiva
 
-Axioma is a premium, high-performance music player built with **Python 3** and **PyQt6**. It features a modern, high-contrast dark interface inspired by high-end audio hardware, with vibrant atmospheric accents (Cyan, Violet) and smooth interactive animations.
+Ondiva es un reproductor de música local para Linux y Windows. Organiza tus carpetas, arma playlists y cambia el aspecto del reproductor mientras escuchas música.
 
-![Preview](C:/Users/sebas/.gemini/antigravity/brain/a668f82e-09aa-468c-bb3e-15aa37c12f15/media__1775157180460.png)
+**[Descargar AppImage para Linux x86-64](https://github.com/SebastianDeJesusHdz2/Axioma-Music/releases/latest/download/Ondiva-Linux-x86_64.AppImage)** · **[Descargar ZIP portátil para Windows x64](https://github.com/SebastianDeJesusHdz2/Axioma-Music/releases/latest/download/Ondiva-Windows-x64.zip)**
 
----
+![Biblioteca de Ondiva con el tema Violeta y una canción en reproducción](docs/capturas/biblioteca.png)
 
-## ✨ Características Principales
+## Personaliza el reproductor
 
-*   **Reproductor de Vinilo Animado**: El reproductor central incluye una representación visual de un disco de vinilo que gira en tiempo real durante la reproducción, con surcos realistas y resplandor neón.
-*   **Controles de Navegación Esféricos**: Botones circulares blancos de alta visibilidad que cambian de estado (Cian brillante) cuando funciones como el **Aleatorio** o la **Repetición** están activos.
-*   **Gestor de Biblioteca Inteligente**: Escaneo automático de carpetas de música, filtrado en tiempo real y detección de metadatos (Título, Artista, Álbum, Duración, Portadas).
-*   **Gestión de Playlists**: Creación, edición y eliminación de listas de reproducción personalizadas. Lista de **Favoritos** integrada con marcadores visuales (Corazón rojo/vacío).
-*   **Motor de Audio FFmpeg**: Compatible con una amplia gama de formatos de audio (MP3, WAV, FLAC, M4A) mediante la integración de `QtMultimedia` y `FFmpeg`.
-*   **Persistencia de Configuración**: Tus carpetas de música y listas de reproducción se guardan automáticamente en un directorio de configuración seguro en tu sistema.
+- Cambia entre 12 temas claros y oscuros o elige tus propios colores de fondo, acento y texto. Los cambios se ven en vivo y puedes cancelarlos o restaurar los valores iniciales.
+- Ajusta la densidad de las filas y el tamaño del texto. También puedes ocultar el panel de reproducción o desactivar la animación del vinilo.
+- Pon una portada distinta en cada playlist. La biblioteca permite buscar por título, artista, álbum o formato. Las carpetas se escanean en segundo plano.
+- Gestiona la cola con reproducción aleatoria y repetición de una canción o de toda la lista. Los favoritos tienen una lista propia.
 
----
+![Panel de apariencia con los doce temas y los controles de color](docs/capturas/apariencia.png)
 
-## 🛠️ Requisitos del Sistema
+![Playlist de Ondiva con portada y cola de reproducción en el tema claro Alba](docs/capturas/playlist.png)
 
-*   **Python**: Versión 3.10 o superior recomendada.
-*   **FFmpeg**: El sistema requiere que FFmpeg esté instalado y configurado en el `PATH` para poder decodificar la mayoría de los archivos de audio.
-*   **S.O.**: Optimizado para Windows 10/11 (pero compatible con Linux/macOS mediante Python).
+Las capturas usan una biblioteca de demostración. Los archivos de música de la demostración quedan fuera de los paquetes.
 
----
+## Primer inicio
 
-## 🚀 Instalación y Uso
+En Linux, marca el AppImage como ejecutable y ábrelo.
 
-1.  **Clona este repositorio**:
-    ```bash
-    git clone https://github.com/tu-usuario/axioma-music-player.git
-    cd axioma-music-player
-    ```
-
-2.  **Configura un entorno virtual (recomendado)**:
-    ```bash
-    python -m venv .venv
-    # En Windows:
-    .venv\Scripts\activate
-    # En Linux/Mac:
-    source .venv/bin/activate
-    ```
-
-3.  **Instala las dependencias necesarias**:
-    ```bash
-    pip install -r requirements.txt
-    ```
-
-4.  **Ejecuta la aplicación**:
-    ```bash
-    python main.py
-    ```
-
----
-
-## 📦 Crear Ejecutable para Windows (.exe)
-
-Este proyecto incluye un script de construcción (`build.py`) automatizado que utiliza **PyInstaller**:
-
-```bash
-python build.py
+```sh
+chmod +x Ondiva-Linux-x86_64.AppImage
+./Ondiva-Linux-x86_64.AppImage
 ```
-El archivo ejecutable se generará en la carpeta `dist/`, empaquetando todos los iconos y recursos necesarios sin necesidad de consola.
 
----
+En un sistema sin FUSE, usa `APPIMAGE_EXTRACT_AND_RUN=1 ./Ondiva-Linux-x86_64.AppImage`.
 
-## 🎨 Diseño Visual
+En Windows, extrae el ZIP entero y abre `Ondiva/Ondiva.exe` junto a su carpeta `_internal`.
 
-*   **Paleta de Colores**: Profundo Obscuro (`#0c0c18`), Cian Eléctrico (`#00D9FF`), Violeta Vibrante (`#8B2BE2`), Blanco Puro (`#ffffff`).
-*   **Tipografía**: Segoe UI / Manrope.
-*   **Estilo**: Glassmorphism suave, esferas de alto contraste y animaciones de rotación a 60 FPS.
+Ondiva lee la biblioteca, las playlists, los favoritos y los ajustes de Axioma Music si todavía no hay una configuración de Ondiva. Para personalizar la interfaz, abre **Apariencia** en la barra lateral o usa `Ctrl+,`. Los otros atajos son `Ctrl+F` para buscar, `Ctrl+O` para añadir una carpeta y `Ctrl+R` para volver a escanear.
 
----
+## Compilar y probar
 
-*Desarrollado como una alternativa premium y personalizable para los amantes de la música que valoran la estética retro-moderna.*
+Usa Python 3.10 a 3.13 desde un entorno virtual activo.
+
+```sh
+python -m pip install -r requirements-build.txt
+python -m unittest -v
+python main.py
+```
+
+En Linux, `python build.py --appimagetool /ruta/a/appimagetool` genera el AppImage en `dist/`. En Windows, `python build.py` genera el ZIP portátil en la misma carpeta. Ambos paquetes incluyen Qt Multimedia y su motor FFmpeg.

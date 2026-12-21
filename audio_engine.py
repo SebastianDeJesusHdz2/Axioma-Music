@@ -1,180 +1,147 @@
-import os
-import random
+from enum import IntEnum
+from random import shuffle
 
-os.environ['PYGAME_HIDE_SUPPORT_PROMPT'] = "hide"
-import pygame
+from PySide6.QtCore import QObject, QUrl, Signal
+from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 
 
-class Motor:
-    def __init__(self):
-        pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=2048)
+class Repetir(IntEnum):
+    NO = 0
+    TODO = 1
+    UNA = 2
+
+
+class Motor(QObject):
+    pista = Signal(str)
+    cola_cambio = Signal()
+    error = Signal(str)
+
+    def __init__(self, padre=None):
+        super().__init__(padre)
+        self.audio = QAudioOutput(self)
+        self.qt = QMediaPlayer(self)
+        self.qt.setAudioOutput(self.audio)
+        self.qt.mediaStatusChanged.connect(self._cambio_estado)
+        self.qt.errorOccurred.connect(self._error)
+        self.original = []
         self.cola = []
         self.idx = -1
-        self.archivo = None
-        self.meta = {}
-        self.dur_ms = 0
-        self._offset_ms = 0
-        self._activo = False
-        self._pausado = False
-        self.vol = 0.7
-        self.mezcla = False
-        self.repite = 0
-        self._cambio_pista = False
+        self.aleatorio = False
+        self.repite = Repetir.NO
 
-    def poner_cola(self, rutas, inicio=0, mezclar=False):
-        self.cola = list(rutas)
-        if mezclar and len(self.cola) > 1:
-            pri = self.cola[inicio]
-            resto = [f for i, f in enumerate(self.cola) if i != inicio]
-            random.shuffle(resto)
-            self.cola = [pri] + resto
-            self.idx = 0
+    @property
+    def actual(self):
+        return self.cola[self.idx] if 0 <= self.idx < len(self.cola) else ""
+
+    def iniciar(self, pistas, actual=None):
+        self.original = list(dict.fromkeys(pistas))
+        self.cola = self.original.copy()
+        if not self.cola:
+            self.vaciar()
+            return
+        if actual not in self.cola:
+            actual = None
+        if self.aleatorio:
+            shuffle(self.cola)
+            if actual:
+                self.cola.remove(actual)
+                self.cola.insert(0, actual)
+        self.abrir(self.cola.index(actual) if actual else 0)
+
+    def abrir(self, indice):
+        if not 0 <= indice < len(self.cola):
+            return
+        self.idx = indice
+        fuente = QUrl.fromLocalFile(self.actual)
+        if self.qt.source() == fuente:
+            self.qt.setPosition(0)
         else:
-            self.idx = inicio
+            self.qt.setSource(fuente)
+        self.pista.emit(self.actual)
+        self.cola_cambio.emit()
+        self.qt.play()
 
-    def tocar(self):
-        if 0 <= self.idx < len(self.cola):
-            self._cargar(self.cola[self.idx])
-
-    def _cargar(self, ruta):
-        if not ruta or not os.path.exists(ruta):
-            return False
-        try:
-            pygame.mixer.music.load(ruta)
-            pygame.mixer.music.play()
-            pygame.mixer.music.set_volume(self.vol)
-            self.archivo = ruta
-            self._offset_ms = 0
-            self.dur_ms = 0
-            self._activo = True
-            self._pausado = False
-            self._cambio_pista = True
-            return True
-        except Exception:
-            self._activo = False
-            return False
-
-    def fijar_dur(self, ms):
-        self.dur_ms = ms
+    def vaciar(self):
+        self.qt.stop()
+        self.qt.setSource(QUrl())
+        self.original.clear()
+        self.cola.clear()
+        self.idx = -1
+        self.pista.emit("")
+        self.cola_cambio.emit()
 
     def alternar(self):
-        if self._pausado:
-            pygame.mixer.music.unpause()
-            self._pausado = False
-        elif self._activo:
-            pygame.mixer.music.pause()
-            self._pausado = True
-        elif self.cola and self.idx >= 0:
-            self.tocar()
+        if self.qt.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
+            self.qt.pause()
+        elif self.actual:
+            if self.qt.mediaStatus() == QMediaPlayer.MediaStatus.EndOfMedia:
+                self.qt.setPosition(0)
+            self.qt.play()
 
-    def pausar(self):
-        if self._activo and not self._pausado:
-            pygame.mixer.music.pause()
-            self._pausado = True
+    def siguiente(self, automatico=False):
+        if not self.actual:
+            if self.cola and not automatico:
+                self.abrir(0)
+            return
+        if automatico and self.repite == Repetir.UNA:
+            self.abrir(self.idx)
+        elif self.idx + 1 < len(self.cola):
+            self.abrir(self.idx + 1)
+        elif self.repite == Repetir.TODO:
+            self.abrir(0)
 
-    def reanudar(self):
-        if self._pausado:
-            pygame.mixer.music.unpause()
-            self._pausado = False
+    def anterior(self):
+        if self.actual:
+            if self.qt.position() > 3000 or self.idx == 0:
+                self.qt.setPosition(0)
+            else:
+                self.abrir(self.idx - 1)
 
-    def parar(self):
-        pygame.mixer.music.stop()
-        self._activo = False
-        self._pausado = False
+    def mezclar(self, activo):
+        self.aleatorio = activo
+        actual = self.actual
+        if activo and actual:
+            resto = self.cola[self.idx + 1:]
+            shuffle(resto)
+            self.cola[self.idx + 1:] = resto
+        elif not activo:
+            self.cola = self.original.copy()
+            self.idx = self.cola.index(actual) if actual in self.cola else -1
+        self.cola_cambio.emit()
 
-    def sig(self):
-        if self.repite == 2:
-            self.tocar()
-        elif self.idx < len(self.cola) - 1:
-            self.idx += 1
-            self.tocar()
-        elif self.repite == 1 and len(self.cola) > 0:
-            self.idx = 0
-            self.tocar()
+    def encolar(self, ruta, proxima=False):
+        if ruta == self.actual:
+            return
+        if ruta in self.cola:
+            self.quitar(ruta)
+        posicion = self.idx + 1 if proxima else len(self.cola)
+        self.cola.insert(posicion, ruta)
+        actual = self.cola[self.idx] if self.idx >= 0 else None
+        lugar = self.original.index(actual) + 1 if proxima and actual in self.original else len(self.original)
+        self.original.insert(lugar, ruta)
+        self.cola_cambio.emit()
 
-    def ant(self):
-        pos = self.pos_ms()
-        if pos > 3000:
-            self.saltar(0)
-        elif self.idx > 0:
+    def quitar(self, ruta):
+        if ruta not in self.cola:
+            return
+        previo = self.cola.index(ruta)
+        sonando = ruta == self.actual
+        if sonando:
+            self.qt.stop()
+            self.qt.setSource(QUrl())
+        self.cola.pop(previo)
+        self.original.remove(ruta)
+        if sonando:
+            self.idx = -1
+            self.pista.emit("")
+        elif previo < self.idx:
             self.idx -= 1
-            self.tocar()
-        else:
-            self.saltar(0)
+        self.cola_cambio.emit()
 
-    def saltar(self, segs):
-        if self._activo and self.archivo:
-            try:
-                pygame.mixer.music.stop()
-                pygame.mixer.music.play(start=segs)
-                pygame.mixer.music.set_volume(self.vol)
-                self._offset_ms = int(segs * 1000)
-                self._pausado = False
-            except:
-                pass
+    def _cambio_estado(self, estado):
+        if estado == QMediaPlayer.MediaStatus.EndOfMedia:
+            self.siguiente(automatico=True)
 
-    def fijar_vol(self, v):
-        self.vol = max(0.0, min(1.0, v))
-        try:
-            pygame.mixer.music.set_volume(self.vol)
-        except:
-            pass
-
-    def pos_ms(self):
-        if not self._activo or self._pausado:
-            if self._pausado:
-                bruto = pygame.mixer.music.get_pos()
-                if bruto != -1:
-                    return self._offset_ms + bruto
-            return self._offset_ms
-        bruto = pygame.mixer.music.get_pos()
-        if bruto == -1:
-            return 0
-        return self._offset_ms + bruto
-
-    def revisar_fin(self):
-        if self._activo and not self._pausado and not pygame.mixer.music.get_busy():
-            self._al_terminar()
-            return True
-        return False
-
-    def _al_terminar(self):
-        if self.repite == 2:
-            self.tocar()
-        elif self.idx < len(self.cola) - 1:
-            self.idx += 1
-            self.tocar()
-        elif self.repite == 1 and len(self.cola) > 0:
-            self.idx = 0
-            self.tocar()
-        else:
-            self._activo = False
-            self._pausado = False
-            self.archivo = None
-
-    def estado(self):
-        self.revisar_fin()
-        cambio = self._cambio_pista
-        self._cambio_pista = False
-        return {
-            'tocando': self._activo and not self._pausado,
-            'pausado': self._pausado,
-            'pos_ms': self.pos_ms(),
-            'dur_ms': self.dur_ms,
-            'archivo': self.archivo or '',
-            'vol': int(self.vol * 100),
-            'mezcla': self.mezcla,
-            'repite': self.repite,
-            'hay_sig': self.idx < len(self.cola) - 1,
-            'hay_ant': self.idx > 0,
-            'tam_cola': len(self.cola),
-            'idx_cola': self.idx,
-            'cambio_pista': cambio,
-        }
-
-    def limpiar(self):
-        try:
-            pygame.mixer.music.stop()
-            pygame.mixer.quit()
-        except:
-            pass
+    def _error(self, tipo, mensaje):
+        if tipo != QMediaPlayer.Error.NoError:
+            self.error.emit(mensaje or "No se pudo reproducir este archivo.")
